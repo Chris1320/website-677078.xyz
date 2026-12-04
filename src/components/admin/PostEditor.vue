@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted, nextTick } from "vue";
+import { ref, watch, onUnmounted, nextTick } from "vue";
 import { Icon } from "@iconify/vue";
 
 import type { PostItem } from "./PostList.vue";
@@ -46,26 +46,42 @@ const fileInputRef = ref<HTMLInputElement | null>(null);
 
 let slugManuallyEdited = isEditing.value;
 let previewTimeout: any = null;
+let previewRenderId = 0;
 
 function fetchPreview() {
   if (previewTimeout) clearTimeout(previewTimeout);
+  const renderId = ++previewRenderId;
+
+  if (viewMode.value === "editor") {
+    isRenderingPreview.value = false;
+    return;
+  }
+
   isRenderingPreview.value = true;
   previewTimeout = setTimeout(async () => {
     try {
       if (!content.value.trim()) {
-        previewHtml.value =
-          '<p class="text-[var(--text-muted)]">> Empty document</p>';
+        if (renderId === previewRenderId) {
+          previewHtml.value =
+            '<p class="text-[var(--text-muted)]">> Empty document</p>';
+        }
         return;
       }
       const html = await renderMarkdown(content.value);
-      previewHtml.value =
-        html || '<p class="text-[var(--text-muted)]">> Empty document</p>';
+      if (renderId === previewRenderId) {
+        previewHtml.value =
+          html || '<p class="text-[var(--text-muted)]">> Empty document</p>';
+      }
     } catch (err) {
       console.error("Client preview error:", err);
-      previewHtml.value =
-        '<p class="text-(--status-error-text)">> Failed to render preview</p>';
+      if (renderId === previewRenderId) {
+        previewHtml.value =
+          '<p class="text-(--status-error-text)">> Failed to render preview</p>';
+      }
     } finally {
-      isRenderingPreview.value = false;
+      if (renderId === previewRenderId) {
+        isRenderingPreview.value = false;
+      }
     }
   }, 300);
 }
@@ -130,7 +146,7 @@ watch(content, () => {
   fetchPreview();
 });
 
-onMounted(() => {
+watch(viewMode, () => {
   fetchPreview();
 });
 
@@ -139,6 +155,7 @@ onUnmounted(() => {
     clearTimeout(previewTimeout);
     previewTimeout = null;
   }
+  previewRenderId++;
 });
 
 function insertTextAtCursor(
@@ -325,7 +342,7 @@ async function executeSave(
   successMessage.value = "";
 
   let renderedHtml = "";
-  if (content.value.trim()) {
+  if (publishStatus === "published" && content.value.trim()) {
     try {
       renderedHtml = await renderMarkdown(content.value);
     } catch (renderErr) {
@@ -341,7 +358,7 @@ async function executeSave(
     slug: slug.value.trim() || slugify(title.value),
     description: description.value.trim(),
     content: content.value,
-    content_html: renderedHtml,
+    content_html: renderedHtml || undefined,
     status: publishStatus,
     tags: tags.value,
     updatePublishedDate,
