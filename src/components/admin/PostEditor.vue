@@ -43,6 +43,7 @@ const successMessage = ref("");
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
+const importFileInputRef = ref<HTMLInputElement | null>(null);
 
 let slugManuallyEdited = isEditing.value;
 let previewTimeout: any = null;
@@ -242,6 +243,28 @@ function handlePaste(e: ClipboardEvent) {
 
 function triggerFilePicker() {
   fileInputRef.value?.click();
+}
+
+function triggerImportFilePicker() {
+  importFileInputRef.value?.click();
+}
+
+async function handleImportFileInputChange(e: Event) {
+  const target = e.target as HTMLInputElement;
+  const file = target.files?.[0];
+  target.value = "";
+
+  if (!file) return;
+
+  errorMessage.value = "";
+  successMessage.value = "";
+
+  try {
+    content.value = await file.text();
+    successMessage.value = `Imported ${file.name}`;
+  } catch (err: any) {
+    errorMessage.value = `Import failed: ${err.message || "Unable to read file"}`;
+  }
 }
 
 function handleFileInputChange(e: Event) {
@@ -689,6 +712,22 @@ async function executeSave(
           class="hidden"
           @change="handleFileInputChange"
         />
+        <input
+          ref="importFileInputRef"
+          type="file"
+          accept=".md,.markdown,text/markdown,text/plain"
+          class="hidden"
+          @change="handleImportFileInputChange"
+        />
+        <button
+          type="button"
+          @click="triggerImportFilePicker"
+          class="px-2.5 py-1 text-xs border border-(--border-main) text-(--text-primary) hover:bg-(--bg-surface) inline-flex items-center gap-1.5"
+          title="Import Markdown or text file"
+        >
+          <Icon icon="lucide:file-up" class="w-3.5 h-3.5" />
+          <span>Import From File</span>
+        </button>
         <button
           type="button"
           @click="triggerFilePicker"
